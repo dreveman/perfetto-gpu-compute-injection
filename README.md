@@ -110,6 +110,26 @@ data_sources: {
 }
 ```
 
+## GPU probes: direct-to-file capture
+
+On Linux, record the existing GPU probe data sources without an external
+`traced` service:
+
+```bash
+cargo build --locked --release -p perfetto-gpu-probes --bin traced_gpu_probes
+target/release/traced_gpu_probes --output global-gpu.pftrace \
+  --poll-interval-us 1000 --duration-ms 5000
+```
+
+Perfetto writes to the file during capture, draining its 4 MiB buffer every
+250 ms independently of the GPU polling interval. The buffer limits how much
+can accumulate between writes, not the total size of the file. The output
+path must not already exist. Omit `--duration-ms` to record until SIGINT or
+SIGTERM; stop cleanly to flush the last samples.
+
+Direct captures retain a boot-derived machine ID. Without `--output`, the
+producer connects to `traced` as before.
+
 ## Environment Variables
 
 - `INJECTION_METRICS`: A comma or semicolon-separated list of metric names to collect. If unset, a default set is used. Only applies when the `gpu.counters` data source is enabled.

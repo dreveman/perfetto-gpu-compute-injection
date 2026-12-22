@@ -21,6 +21,7 @@
 
 pub mod amd_poller;
 pub mod amd_sysfs;
+mod file_output;
 pub mod nvml;
 pub mod nvml_poller;
 pub mod poller;
@@ -34,8 +35,10 @@ use perfetto_sdk::producer::{Backends, Producer, ProducerInitArgsBuilder};
 use perfetto_sdk_protos_gpu::protos::config::data_source_config::DataSourceConfigExtFieldNumber;
 use perfetto_sdk_protos_gpu::protos::config::gpu::gpu_counter_config::GpuCounterConfigFieldNumber;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 pub static VERBOSE: AtomicBool = AtomicBool::new(false);
 
@@ -98,6 +101,14 @@ struct Args {
     /// Poll interval in microseconds.
     #[arg(long, default_value_t = 100)]
     poll_interval_us: u64,
+
+    /// Record directly to a new file instead of connecting to traced.
+    #[arg(short, long)]
+    output: Option<PathBuf>,
+
+    /// Stop a direct-to-file capture after this many milliseconds (otherwise wait for a signal).
+    #[arg(long, requires = "output", value_parser = clap::value_parser!(u64).range(1..))]
+    duration_ms: Option<u64>,
 
     /// Enable verbose logging.
     #[arg(long)]
@@ -323,13 +334,10 @@ fn register_gpu_info_data_source() {
     });
 }
 
-/// Blocks until SIGINT or SIGTERM is received.
-fn wait_for_signal() {
-    use std::sync::atomic::AtomicBool;
+static SIGNALED: AtomicBool = AtomicBool::new(false);
 
-    static SIGNALED: AtomicBool = AtomicBool::new(false);
-
-    // Install signal handlers.
+fn install_signal_handlers() {
+    SIGNALED.store(false, Ordering::SeqCst);
     unsafe {
         libc::signal(
             libc::SIGINT,
@@ -341,21 +349,31 @@ fn wait_for_signal() {
         );
     }
 
-    // Park until signaled.
-    while !SIGNALED.load(Ordering::SeqCst) {
-        std::thread::park_timeout(std::time::Duration::from_secs(1));
-    }
-
     extern "C" fn signal_handler(_sig: libc::c_int) {
         SIGNALED.store(true, Ordering::SeqCst);
+    }
+}
+
+fn wait_for_signal(duration: Option<Duration>) {
+    let start = Instant::now();
+    let interval = Duration::from_millis(50);
+    while !SIGNALED.load(Ordering::SeqCst) {
+        let wait = match duration {
+            Some(duration) => duration.saturating_sub(start.elapsed()).min(interval),
+            None => interval,
+        };
+        if wait.is_zero() {
+            break;
+        }
+        std::thread::park_timeout(wait);
     }
 }
 
 /// Runs the GPU probes service. Blocks until interrupted.
 ///
 /// This is the main entry point for the `traced_gpu_probes` binary.
-/// It connects to the system Perfetto tracing service, registers
-/// available data sources, and waits for trace sessions.
+/// It registers available data sources and either connects to the system
+/// Perfetto service or records directly to a file using an in-process service.
 ///
 /// # Arguments
 ///
@@ -372,20 +390,49 @@ pub fn run(args: &[String]) -> i32 {
             return if e.use_stderr() { 1 } else { 0 };
         }
     };
-    let poll_interval_us = parsed.poll_interval_us;
     VERBOSE.store(parsed.verbose, Ordering::Relaxed);
 
-    // Initialize Perfetto producer (connects to system tracing service).
-    Producer::init(
-        ProducerInitArgsBuilder::new()
-            .backends(Backends::SYSTEM)
-            .build(),
-    );
+    match run_probes(parsed) {
+        Ok(()) => 0,
+        Err(error) => {
+            perfetto_elog!("{error}");
+            1
+        }
+    }
+}
 
-    // Register available data sources.
-    try_register_nvml_data_source(poll_interval_us);
-    try_register_amd_data_source(poll_interval_us);
+fn run_probes(parsed: Args) -> Result<(), Box<dyn std::error::Error>> {
+    install_signal_handlers();
+    let producer = ProducerInitArgsBuilder::new();
+    let producer = if parsed.output.is_some() {
+        producer
+            .backends(Backends::IN_PROCESS)
+            .machine_id(file_output::boot_machine_id()?)
+    } else {
+        producer.backends(Backends::SYSTEM)
+    };
+    Producer::init(producer.build());
+
+    let mut sources = Vec::new();
+    if try_register_nvml_data_source(parsed.poll_interval_us) {
+        sources.push("gpu.counters.nv");
+    }
+    if try_register_amd_data_source(parsed.poll_interval_us) {
+        sources.push("gpu.counters.amd");
+    }
     register_gpu_info_data_source();
+    let recording = if let Some(path) = parsed.output {
+        if sources.is_empty() {
+            return Err("No GPU probe backend available".into());
+        }
+        sources.push("linux.gpu_info");
+        let session = file_output::start(&path, &sources)?;
+        perfetto_log!("Recording GPU probes to {}", path.display());
+        Some(session)
+    } else {
+        perfetto_log!("Starting traced_gpu_probes service");
+        None
+    };
 
     // Notify parent process that all data sources are registered, matching
     // upstream Perfetto's TRACED_PROBES_NOTIFY_FD protocol: write "1" to
@@ -402,13 +449,9 @@ pub fn run(args: &[String]) -> i32 {
         }
     }
 
-    perfetto_log!(
-        "Starting {} service",
-        args.first().map_or("traced_gpu_probes", |s| s.as_str())
-    );
-
-    // Block until SIGINT/SIGTERM.
-    wait_for_signal();
-
-    0
+    wait_for_signal(parsed.duration_ms.map(Duration::from_millis));
+    if let Some(mut session) = recording {
+        session.stop_blocking();
+    }
+    Ok(())
 }

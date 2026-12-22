@@ -26,8 +26,8 @@ stubs = ["dep:cc"]
 clap = { version = "4", features = ["derive"] }
 libc = "0.2"
 paste = "1"
-perfetto-sdk = "1"
-perfetto-sdk-protos-gpu = "1"
+perfetto-sdk.workspace = true
+perfetto-sdk-protos-gpu.workspace = true
 
 [dev-dependencies]
 tempfile = "3"

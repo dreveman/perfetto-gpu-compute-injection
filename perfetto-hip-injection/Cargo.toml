@@ -27,8 +27,8 @@ bindgen = ["dep:bindgen"]
 perfetto-gpu-compute-injection = { path = "../perfetto-gpu-compute-injection", version = "0.6.0" }
 libc = "0.2"
 once_cell = "1"
-perfetto-sdk = "1"
-perfetto-sdk-protos-gpu = "1"
+perfetto-sdk.workspace = true
+perfetto-sdk-protos-gpu.workspace = true
 
 [build-dependencies]
 bindgen = { version = "0.72", optional = true }

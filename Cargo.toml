@@ -6,3 +6,7 @@ members = [
     "perfetto-gpu-probes",
 ]
 resolver = "2"
+
+[workspace.dependencies]
+perfetto-sdk = "1.3.0"
+perfetto-sdk-protos-gpu = "1.1.0"

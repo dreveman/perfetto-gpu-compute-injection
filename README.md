@@ -127,6 +127,10 @@ can accumulate between writes, not the total size of the file. The output
 path must not already exist. Omit `--duration-ms` to record until SIGINT or
 SIGTERM; stop cleanly to flush the last samples.
 
+By default all GPUs are recorded. Use `--gpu` to select GPUs by their
+`nvidia-smi` index, for example `--gpu 0` or `--gpu 0,2`. GPU IDs in the trace
+stay the same.
+
 Direct captures retain a boot-derived machine ID. Without `--output`, the
 producer connects to `traced` as before.
 

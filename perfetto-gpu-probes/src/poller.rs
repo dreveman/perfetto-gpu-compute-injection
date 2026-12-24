@@ -426,17 +426,18 @@ fn emit_gpu_counter_events(
 
 /// Builds display names for GPUs, appending `#N` suffixes when multiple
 /// GPUs share the same name (e.g., "NVIDIA A100 #0", "NVIDIA A100 #1").
-pub(crate) fn build_display_names(metadata: &[GpuMetadata]) -> Vec<String> {
+pub(crate) fn build_display_names<'a>(
+    metadata: impl Iterator<Item = &'a GpuMetadata> + Clone,
+) -> Vec<String> {
     // Count how many GPUs share each name.
     let mut name_counts: HashMap<&str, u32> = HashMap::new();
-    for meta in metadata {
+    for meta in metadata.clone() {
         *name_counts.entry(&meta.name).or_default() += 1;
     }
 
     // Assign display names, appending #N only for duplicates.
     let mut name_indices: HashMap<&str, u32> = HashMap::new();
     metadata
-        .iter()
         .map(|meta| {
             if name_counts[meta.name.as_str()] > 1 {
                 let idx = name_indices.entry(&meta.name).or_default();
@@ -450,16 +451,34 @@ pub(crate) fn build_display_names(metadata: &[GpuMetadata]) -> Vec<String> {
         .collect()
 }
 
-/// Emits a single `GpuInfo` TracePacket containing metadata for all GPUs.
-pub(crate) fn emit_gpu_info(ctx: &mut TraceContext, metadata: &[GpuMetadata]) {
-    let display_names = build_display_names(metadata);
+/// Returns the `GpuInfo` entries as (metadata, display name), one per GPU.
+///
+/// The position of an entry is its gpu_id, so a GPU that isn't selected keeps
+/// an empty entry (`None`) if a selected one follows it. Names are numbered
+/// across all GPUs to not depend on the selection.
+fn gpu_info_entries(gpus: &[(GpuMetadata, bool)]) -> Vec<Option<(&GpuMetadata, String)>> {
+    let count = gpus.iter().rposition(|(_, selected)| *selected);
+    let display_names = build_display_names(gpus.iter().map(|(meta, _)| meta));
+    gpus.iter()
+        .zip(display_names)
+        .take(count.map_or(0, |last| last + 1))
+        .map(|((meta, selected), name)| selected.then_some((meta, name)))
+        .collect()
+}
+
+/// Emits a single `GpuInfo` TracePacket containing metadata for the selected GPUs.
+pub(crate) fn emit_gpu_info(ctx: &mut TraceContext, gpus: &[(GpuMetadata, bool)]) {
+    let entries = gpu_info_entries(gpus);
     let timestamp = trace_time_ns();
     ctx.add_packet(|packet: &mut TracePacket| {
         packet.set_timestamp(timestamp);
         packet.set_timestamp_clock_id(PERFETTO_CLOCK_ID);
         packet.set_gpu_info(|info: &mut GpuInfo| {
-            for (meta, display_name) in metadata.iter().zip(display_names.iter()) {
+            for entry in &entries {
                 info.set_gpus(|g: &mut GpuInfoGpu| {
+                    let Some((meta, display_name)) = entry else {
+                        return;
+                    };
                     g.set_name(display_name);
                     g.set_vendor(&meta.vendor);
                     if !meta.pci_bdf.is_empty() {
@@ -489,7 +508,7 @@ pub(crate) fn emit_gpu_info(ctx: &mut TraceContext, metadata: &[GpuMetadata]) {
 /// Runs a generic polling loop for a single data source instance.
 /// Blocks until `stop` is signaled.
 ///
-/// 1. Enumerates GPUs via `enumerate`
+/// 1. Enumerates GPUs via `enumerate` and keeps the selected ones
 /// 2. Emits a one-shot `GpuInfo` packet
 /// 3. Polls GPU frequencies and memory, emitting ftrace events on change
 pub(crate) fn run_poll_loop<G: PollableGpu>(
@@ -500,7 +519,8 @@ pub(crate) fn run_poll_loop<G: PollableGpu>(
     stop: &InstanceStop,
     poll_us: u64,
 ) {
-    let gpus = enumerate();
+    let mut gpus = enumerate();
+    gpus.retain(|gpu| crate::is_gpu_selected(gpu.index()));
     if gpus.is_empty() {
         perfetto_elog!("no {} GPUs found, polling loop exiting", backend_name);
         return;
@@ -772,4 +792,43 @@ pub(crate) fn run_poll_loop<G: PollableGpu>(
     }
 
     perfetto_dlog!("{} polling loop stopped (id={})", backend_name, inst_id);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn gpu(selected: bool) -> (GpuMetadata, bool) {
+        let metadata = GpuMetadata {
+            name: "GPU".into(),
+            vendor: String::new(),
+            pci_bdf: String::new(),
+            uuid: String::new(),
+            model: String::new(),
+            architecture: String::new(),
+            extra_info: Vec::new(),
+        };
+        (metadata, selected)
+    }
+
+    fn entry_names(selected: &[bool]) -> Vec<Option<String>> {
+        let gpus: Vec<_> = selected.iter().map(|s| gpu(*s)).collect();
+        let entries = gpu_info_entries(&gpus);
+        entries
+            .into_iter()
+            .map(|e| e.map(|(_, name)| name))
+            .collect()
+    }
+
+    #[test]
+    fn test_gpu_info_entries_keep_gpu_ids() {
+        let name = |n: &str| Some(n.to_string());
+        assert_eq!(entry_names(&[true, true]), [name("GPU #0"), name("GPU #1")]);
+        assert_eq!(entry_names(&[true, false, false]), [name("GPU #0")]);
+        assert_eq!(
+            entry_names(&[false, false, true]),
+            [None, None, name("GPU #2")]
+        );
+        assert!(entry_names(&[false, false]).is_empty());
+    }
 }

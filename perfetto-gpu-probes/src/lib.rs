@@ -110,9 +110,23 @@ struct Args {
     #[arg(long, requires = "output", value_parser = clap::value_parser!(u64).range(1..))]
     duration_ms: Option<u64>,
 
+    /// Only probe the GPUs with these indices, as listed by nvidia-smi (repeat or comma-separate; default: all).
+    #[arg(long, value_name = "INDEX", value_delimiter = ',')]
+    gpu: Vec<u32>,
+
     /// Enable verbose logging.
     #[arg(long)]
     verbose: bool,
+}
+
+/// GPU indices to probe. Unset or empty means all GPUs.
+static SELECTED_GPUS: OnceLock<Vec<u32>> = OnceLock::new();
+
+/// Returns whether the GPU with the given index should be probed.
+pub(crate) fn is_gpu_selected(index: u32) -> bool {
+    SELECTED_GPUS
+        .get()
+        .is_none_or(|gpus| gpus.is_empty() || gpus.contains(&index))
 }
 
 // ---------------------------------------------------------------------------
@@ -282,21 +296,38 @@ fn try_register_amd_data_source(poll_us: u64) -> bool {
     true
 }
 
-/// Collects GPU metadata from all available backends (NVML + AMD sysfs).
-fn collect_all_gpu_metadata() -> Vec<GpuMetadata> {
+/// Collects GPU metadata from all available backends (NVML + AMD sysfs), along
+/// with whether each GPU is selected.
+fn collect_all_gpu_metadata() -> Vec<(GpuMetadata, bool)> {
     let mut metadata = Vec::new();
 
     if NVML_AVAILABLE.load(Ordering::Relaxed) {
         for gpu in nvml_poller::enumerate_gpus() {
-            metadata.push(gpu.metadata());
+            metadata.push((gpu.metadata(), is_gpu_selected(gpu.index())));
         }
     }
 
     for gpu in amd_sysfs::enumerate_amd_gpus() {
-        metadata.push(gpu.metadata());
+        metadata.push((gpu.metadata(), is_gpu_selected(gpu.index())));
     }
 
     metadata
+}
+
+/// Returns an error if a requested GPU index does not exist on any backend.
+fn check_gpu_indices(requested: &[u32]) -> Result<(), String> {
+    if requested.is_empty() {
+        return Ok(());
+    }
+    let mut available: Vec<u32> = Vec::new();
+    if NVML_AVAILABLE.load(Ordering::Relaxed) {
+        available.extend(nvml_poller::enumerate_gpus().iter().map(|g| g.index()));
+    }
+    available.extend(amd_sysfs::enumerate_amd_gpus().iter().map(|g| g.index()));
+    match requested.iter().find(|index| !available.contains(index)) {
+        Some(index) => Err(format!("GPU {index} not found (available: {available:?})")),
+        None => Ok(()),
+    }
 }
 
 /// Registers the `linux.gpu_info` data source.
@@ -403,6 +434,7 @@ pub fn run(args: &[String]) -> i32 {
 
 fn run_probes(parsed: Args) -> Result<(), Box<dyn std::error::Error>> {
     install_signal_handlers();
+    SELECTED_GPUS.get_or_init(|| parsed.gpu.clone());
     let producer = ProducerInitArgsBuilder::new();
     let producer = if parsed.output.is_some() {
         producer
@@ -420,6 +452,7 @@ fn run_probes(parsed: Args) -> Result<(), Box<dyn std::error::Error>> {
     if try_register_amd_data_source(parsed.poll_interval_us) {
         sources.push("gpu.counters.amd");
     }
+    check_gpu_indices(&parsed.gpu)?;
     register_gpu_info_data_source();
     let recording = if let Some(path) = parsed.output {
         if sources.is_empty() {
@@ -454,4 +487,23 @@ fn run_probes(parsed: Args) -> Result<(), Box<dyn std::error::Error>> {
         session.stop_blocking();
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_gpu_argument() {
+        let parse = |args: &[&str]| {
+            Args::try_parse_from([&["traced_gpu_probes"], args].concat()).map(|a| a.gpu)
+        };
+        assert_eq!(parse(&[]).unwrap(), Vec::<u32>::new());
+        assert_eq!(parse(&["--gpu", "0"]).unwrap(), vec![0]);
+        assert_eq!(
+            parse(&["--gpu", "0,2", "--gpu", "3"]).unwrap(),
+            vec![0, 2, 3]
+        );
+        assert!(parse(&["--gpu", "GPU-0"]).is_err());
+    }
 }

@@ -151,240 +151,327 @@ const CUPTI_ERROR_UNKNOWN: CUptiResult = 999;
 // CUDA Driver API (from libcuda.so)
 // ---------------------------------------------------------------------------
 
-dispatch_fn!(get_cuda_handle, CUDA_ERROR_UNKNOWN,
-    cuCtxGetDevice(device: *mut CUdevice) -> CUresult);
+dispatch_fn!(
+    get_cuda_handle,
+    CUDA_ERROR_UNKNOWN,
+    cuCtxGetDevice(device: *mut CUdevice) -> CUresult
+);
 
-dispatch_fn!(get_cuda_handle, CUDA_ERROR_UNKNOWN,
-    cuDeviceGetAttribute(
-        pi: *mut c_int,
-        attrib: CUdevice_attribute,
-        dev: CUdevice,
-    ) -> CUresult);
+dispatch_fn!(
+    get_cuda_handle,
+    CUDA_ERROR_UNKNOWN,
+    cuDeviceGetAttribute(pi: *mut c_int, attrib: CUdevice_attribute, dev: CUdevice) -> CUresult
+);
 
-dispatch_fn!(get_cuda_handle, CUDA_ERROR_UNKNOWN,
-    cuDeviceGetUuid_v2(uuid: *mut CUuuid, dev: CUdevice) -> CUresult);
+dispatch_fn!(
+    get_cuda_handle,
+    CUDA_ERROR_UNKNOWN,
+    cuDeviceGetUuid_v2(uuid: *mut CUuuid, dev: CUdevice) -> CUresult
+);
 
-dispatch_fn!(get_cuda_handle, CUDA_ERROR_UNKNOWN,
-    cuFuncGetAttribute(
-        pi: *mut c_int,
-        attrib: CUfunction_attribute,
-        hfunc: CUfunction,
-    ) -> CUresult);
+dispatch_fn!(
+    get_cuda_handle,
+    CUDA_ERROR_UNKNOWN,
+    cuFuncGetAttribute(pi: *mut c_int, attrib: CUfunction_attribute, hfunc: CUfunction) -> CUresult
+);
 
-dispatch_fn!(get_cuda_handle, CUDA_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cuda_handle,
+    CUDA_ERROR_UNKNOWN,
     cuOccupancyMaxActiveBlocksPerMultiprocessor(
         numBlocks: *mut c_int,
         func: CUfunction,
         blockSize: c_int,
         dynamicSMemSize: usize,
-    ) -> CUresult);
+    ) -> CUresult
+);
 
 // ---------------------------------------------------------------------------
 // CUPTI: result / version / utility
 // ---------------------------------------------------------------------------
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiGetResultString(
-        result: CUptiResult,
-        str_: *mut *const c_char,
-    ) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiGetResultString(result: CUptiResult, str_: *mut *const c_char) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiGetVersion(version: *mut u32) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiGetVersion(version: *mut u32) -> CUptiResult
+);
 
 dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
     cuptiGetLastError() -> CUptiResult);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiGetContextId(context: CUcontext, contextId: *mut u32) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiGetContextId(context: CUcontext, contextId: *mut u32) -> CUptiResult
+);
 
 // ---------------------------------------------------------------------------
 // CUPTI: subscription & callback management
 // ---------------------------------------------------------------------------
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiSubscribe(
         subscriber: *mut CUpti_SubscriberHandle,
         callback: CUpti_CallbackFunc,
         userdata: *mut c_void,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiEnableCallback(
         enable: u32,
         subscriber: CUpti_SubscriberHandle,
         domain: CUpti_CallbackDomain,
         cbid: CUpti_CallbackId,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiEnableDomain(
         enable: u32,
         subscriber: CUpti_SubscriberHandle,
         domain: CUpti_CallbackDomain,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
 // ---------------------------------------------------------------------------
 // CUPTI: activity API
 // ---------------------------------------------------------------------------
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiActivityEnable(kind: CUpti_ActivityKind) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiActivityEnable(kind: CUpti_ActivityKind) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiActivityDisable(kind: CUpti_ActivityKind) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiActivityDisable(kind: CUpti_ActivityKind) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiActivityRegisterCallbacks(
         funcBufferRequested: CUpti_BuffersCallbackRequestFunc,
         funcBufferCompleted: CUpti_BuffersCallbackCompleteFunc,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiActivityRegisterTimestampCallback(
         funcTimestamp: CUpti_TimestampCallbackFunc,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiActivityFlushAll(flag: u32) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiActivityFlushAll(flag: u32) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiActivityGetNextRecord(
         buffer: *mut u8,
         validBufferSizeBytes: usize,
         record: *mut *mut CUpti_Activity,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
 // ---------------------------------------------------------------------------
 // CUPTI: profiler initialization
 // ---------------------------------------------------------------------------
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiProfilerInitialize(
-        pParams: *mut CUpti_Profiler_Initialize_Params,
-    ) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiProfilerInitialize(pParams: *mut CUpti_Profiler_Initialize_Params) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiProfilerDeInitialize(
-        pParams: *mut CUpti_Profiler_DeInitialize_Params,
-    ) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiProfilerDeInitialize(pParams: *mut CUpti_Profiler_DeInitialize_Params) -> CUptiResult
+);
 
 // ---------------------------------------------------------------------------
 // CUPTI: profiler host API
 // ---------------------------------------------------------------------------
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiProfilerHostInitialize(
-        pParams: *mut CUpti_Profiler_Host_Initialize_Params,
-    ) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiProfilerHostInitialize(pParams: *mut CUpti_Profiler_Host_Initialize_Params) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiProfilerHostDeinitialize(
         pParams: *mut CUpti_Profiler_Host_Deinitialize_Params,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiProfilerHostGetMetricProperties(
         pParams: *mut CUpti_Profiler_Host_GetMetricProperties_Params,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiProfilerHostConfigAddMetrics(
         pParams: *mut CUpti_Profiler_Host_ConfigAddMetrics_Params,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiProfilerHostGetConfigImageSize(
         pParams: *mut CUpti_Profiler_Host_GetConfigImageSize_Params,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiProfilerHostGetConfigImage(
         pParams: *mut CUpti_Profiler_Host_GetConfigImage_Params,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiProfilerHostEvaluateToGpuValues(
         pParams: *mut CUpti_Profiler_Host_EvaluateToGpuValues_Params,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
 // ---------------------------------------------------------------------------
 // CUPTI: counter availability & device info
 // ---------------------------------------------------------------------------
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiProfilerGetCounterAvailability(
         pParams: *mut CUpti_Profiler_GetCounterAvailability_Params,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiDeviceGetChipName(
-        pParams: *mut CUpti_Device_GetChipName_Params,
-    ) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiDeviceGetChipName(pParams: *mut CUpti_Device_GetChipName_Params) -> CUptiResult
+);
 
 // ---------------------------------------------------------------------------
 // CUPTI: range profiler
 // ---------------------------------------------------------------------------
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiRangeProfilerEnable(
-        pParams: *mut CUpti_RangeProfiler_Enable_Params,
-    ) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiRangeProfilerEnable(pParams: *mut CUpti_RangeProfiler_Enable_Params) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiRangeProfilerDisable(
-        pParams: *mut CUpti_RangeProfiler_Disable_Params,
-    ) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiRangeProfilerDisable(pParams: *mut CUpti_RangeProfiler_Disable_Params) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiRangeProfilerStart(
-        pParams: *mut CUpti_RangeProfiler_Start_Params,
-    ) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiRangeProfilerStart(pParams: *mut CUpti_RangeProfiler_Start_Params) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiRangeProfilerStop(
-        pParams: *mut CUpti_RangeProfiler_Stop_Params,
-    ) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiRangeProfilerStop(pParams: *mut CUpti_RangeProfiler_Stop_Params) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiRangeProfilerSetConfig(
-        pParams: *mut CUpti_RangeProfiler_SetConfig_Params,
-    ) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiRangeProfilerSetConfig(pParams: *mut CUpti_RangeProfiler_SetConfig_Params) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiRangeProfilerGetCounterDataSize(
         pParams: *mut CUpti_RangeProfiler_GetCounterDataSize_Params,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiRangeProfilerCounterDataImageInitialize(
         pParams: *mut CUpti_RangeProfiler_CounterDataImage_Initialize_Params,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiRangeProfilerPushRange(
-        pParams: *mut CUpti_RangeProfiler_PushRange_Params,
-    ) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiRangeProfilerPushRange(pParams: *mut CUpti_RangeProfiler_PushRange_Params) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiRangeProfilerPopRange(
-        pParams: *mut CUpti_RangeProfiler_PopRange_Params,
-    ) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiRangeProfilerPopRange(pParams: *mut CUpti_RangeProfiler_PopRange_Params) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiRangeProfilerDecodeData(
         pParams: *mut CUpti_RangeProfiler_DecodeData_Params,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiRangeProfilerGetCounterDataInfo(
         pParams: *mut CUpti_RangeProfiler_GetCounterDataInfo_Params,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiRangeProfilerCounterDataGetRangeInfo(
         pParams: *mut CUpti_RangeProfiler_CounterData_GetRangeInfo_Params,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
 // ---------------------------------------------------------------------------
 // NVML library handle
@@ -441,12 +528,11 @@ fn get_nvml_handle() -> *mut c_void {
 // CUDA Driver API: PCI bus ID
 // ---------------------------------------------------------------------------
 
-dispatch_fn!(get_cuda_handle, CUDA_ERROR_UNKNOWN,
-    cuDeviceGetPCIBusId(
-        pciBusId: *mut c_char,
-        len: c_int,
-        dev: CUdevice,
-    ) -> CUresult);
+dispatch_fn!(
+    get_cuda_handle,
+    CUDA_ERROR_UNKNOWN,
+    cuDeviceGetPCIBusId(pciBusId: *mut c_char, len: c_int, dev: CUdevice) -> CUresult
+);
 
 // ---------------------------------------------------------------------------
 // NVML API (from libnvidia-ml.so)
@@ -454,34 +540,41 @@ dispatch_fn!(get_cuda_handle, CUDA_ERROR_UNKNOWN,
 
 const NVML_ERROR_UNINITIALIZED: nvmlReturn_t = 1;
 
-dispatch_fn!(get_nvml_handle, NVML_ERROR_UNINITIALIZED,
+dispatch_fn!(
+    get_nvml_handle,
+    NVML_ERROR_UNINITIALIZED,
     nvmlDeviceGetHandleByPciBusId_v2(
         pciBusId: *const c_char,
         device: *mut nvmlDevice_t,
-    ) -> nvmlReturn_t);
+    ) -> nvmlReturn_t
+);
 
-dispatch_fn!(get_nvml_handle, NVML_ERROR_UNINITIALIZED,
-    nvmlDeviceGetIndex(
-        device: nvmlDevice_t,
-        index: *mut u32,
-    ) -> nvmlReturn_t);
+dispatch_fn!(
+    get_nvml_handle,
+    NVML_ERROR_UNINITIALIZED,
+    nvmlDeviceGetIndex(device: nvmlDevice_t, index: *mut u32) -> nvmlReturn_t
+);
 
 // ---------------------------------------------------------------------------
 // CUPTI: callback name lookup
 // ---------------------------------------------------------------------------
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
     cuptiGetCallbackName(
         domain: CUpti_CallbackDomain,
         cbid: u32,
         name: *mut *const c_char,
-    ) -> CUptiResult);
+    ) -> CUptiResult
+);
 
 // ---------------------------------------------------------------------------
 // CUPTI: thread ID type
 // ---------------------------------------------------------------------------
 
-dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
-    cuptiSetThreadIdType(
-        type_: CUpti_ActivityThreadIdType,
-    ) -> CUptiResult);
+dispatch_fn!(
+    get_cupti_handle,
+    CUPTI_ERROR_UNKNOWN,
+    cuptiSetThreadIdType(type_: CUpti_ActivityThreadIdType) -> CUptiResult
+);

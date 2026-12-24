@@ -107,91 +107,109 @@ const ROCPROFILER_STATUS_ERROR: rocprofiler_status_t = 1;
 // Dispatched functions
 // ---------------------------------------------------------------------------
 
-dispatch_fn!(rocprofiler_query_available_agents(
-    version: rocprofiler_agent_version_t,
-    callback: rocprofiler_query_available_agents_cb_t,
-    agent_size: usize,
-    user_data: *mut c_void,
-) -> rocprofiler_status_t);
+dispatch_fn!(
+    rocprofiler_query_available_agents(
+        version: rocprofiler_agent_version_t,
+        callback: rocprofiler_query_available_agents_cb_t,
+        agent_size: usize,
+        user_data: *mut c_void,
+    ) -> rocprofiler_status_t
+);
 
-dispatch_fn!(rocprofiler_iterate_agent_supported_counters(
-    agent_id: rocprofiler_agent_id_t,
-    cb: rocprofiler_available_counters_cb_t,
-    user_data: *mut c_void,
-) -> rocprofiler_status_t);
+dispatch_fn!(
+    rocprofiler_iterate_agent_supported_counters(
+        agent_id: rocprofiler_agent_id_t,
+        cb: rocprofiler_available_counters_cb_t,
+        user_data: *mut c_void,
+    ) -> rocprofiler_status_t
+);
 
-dispatch_fn!(rocprofiler_query_counter_info(
-    counter_id: rocprofiler_counter_id_t,
-    version: rocprofiler_counter_info_version_id_t,
-    info: *mut c_void,
-) -> rocprofiler_status_t);
+dispatch_fn!(
+    rocprofiler_query_counter_info(
+        counter_id: rocprofiler_counter_id_t,
+        version: rocprofiler_counter_info_version_id_t,
+        info: *mut c_void,
+    ) -> rocprofiler_status_t
+);
 
-dispatch_fn!(rocprofiler_create_counter_config(
-    agent_id: rocprofiler_agent_id_t,
-    counters_list: *mut rocprofiler_counter_id_t,
-    counters_count: usize,
-    config_id: *mut rocprofiler_counter_config_id_t,
-) -> rocprofiler_status_t);
+dispatch_fn!(
+    rocprofiler_create_counter_config(
+        agent_id: rocprofiler_agent_id_t,
+        counters_list: *mut rocprofiler_counter_id_t,
+        counters_count: usize,
+        config_id: *mut rocprofiler_counter_config_id_t,
+    ) -> rocprofiler_status_t
+);
 
-dispatch_fn!(rocprofiler_create_context(
-    context_id: *mut rocprofiler_context_id_t,
-) -> rocprofiler_status_t);
+dispatch_fn!(
+    rocprofiler_create_context(context_id: *mut rocprofiler_context_id_t) -> rocprofiler_status_t
+);
 
-dispatch_fn!(rocprofiler_configure_callback_tracing_service(
-    context_id: rocprofiler_context_id_t,
-    kind: rocprofiler_callback_tracing_kind_t,
-    operations: *mut rocprofiler_tracing_operation_t,
-    operations_count: usize,
-    callback: rocprofiler_callback_tracing_cb_t,
-    callback_args: *mut c_void,
-) -> rocprofiler_status_t);
+dispatch_fn!(
+    rocprofiler_configure_callback_tracing_service(
+        context_id: rocprofiler_context_id_t,
+        kind: rocprofiler_callback_tracing_kind_t,
+        operations: *mut rocprofiler_tracing_operation_t,
+        operations_count: usize,
+        callback: rocprofiler_callback_tracing_cb_t,
+        callback_args: *mut c_void,
+    ) -> rocprofiler_status_t
+);
 
-dispatch_fn!(rocprofiler_start_context(
-    context_id: rocprofiler_context_id_t,
-) -> rocprofiler_status_t);
+dispatch_fn!(
+    rocprofiler_start_context(context_id: rocprofiler_context_id_t) -> rocprofiler_status_t
+);
 
-dispatch_fn!(rocprofiler_create_buffer(
-    context: rocprofiler_context_id_t,
-    size: usize,
-    watermark: usize,
-    policy: rocprofiler_buffer_policy_t,
-    callback: rocprofiler_buffer_tracing_cb_t,
-    callback_data: *mut c_void,
-    buffer_id: *mut rocprofiler_buffer_id_t,
-) -> rocprofiler_status_t);
+dispatch_fn!(
+    rocprofiler_create_buffer(
+        context: rocprofiler_context_id_t,
+        size: usize,
+        watermark: usize,
+        policy: rocprofiler_buffer_policy_t,
+        callback: rocprofiler_buffer_tracing_cb_t,
+        callback_data: *mut c_void,
+        buffer_id: *mut rocprofiler_buffer_id_t,
+    ) -> rocprofiler_status_t
+);
 
-dispatch_fn!(rocprofiler_configure_buffer_tracing_service(
-    context_id: rocprofiler_context_id_t,
-    kind: rocprofiler_buffer_tracing_kind_t,
-    operations: *mut rocprofiler_tracing_operation_t,
-    operations_count: usize,
-    buffer_id: rocprofiler_buffer_id_t,
-) -> rocprofiler_status_t);
+dispatch_fn!(
+    rocprofiler_configure_buffer_tracing_service(
+        context_id: rocprofiler_context_id_t,
+        kind: rocprofiler_buffer_tracing_kind_t,
+        operations: *mut rocprofiler_tracing_operation_t,
+        operations_count: usize,
+        buffer_id: rocprofiler_buffer_id_t,
+    ) -> rocprofiler_status_t
+);
 
-dispatch_fn!(rocprofiler_configure_callback_dispatch_counting_service(
-    context_id: rocprofiler_context_id_t,
-    dispatch_callback: rocprofiler_dispatch_counting_service_cb_t,
-    dispatch_callback_args: *mut c_void,
-    record_callback: rocprofiler_dispatch_counting_record_cb_t,
-    record_callback_args: *mut c_void,
-) -> rocprofiler_status_t);
+dispatch_fn!(
+    rocprofiler_configure_callback_dispatch_counting_service(
+        context_id: rocprofiler_context_id_t,
+        dispatch_callback: rocprofiler_dispatch_counting_service_cb_t,
+        dispatch_callback_args: *mut c_void,
+        record_callback: rocprofiler_dispatch_counting_record_cb_t,
+        record_callback_args: *mut c_void,
+    ) -> rocprofiler_status_t
+);
 
-dispatch_fn!(rocprofiler_stop_context(
-    context_id: rocprofiler_context_id_t,
-) -> rocprofiler_status_t);
+dispatch_fn!(
+    rocprofiler_stop_context(context_id: rocprofiler_context_id_t) -> rocprofiler_status_t
+);
 
-dispatch_fn!(rocprofiler_flush_buffer(
-    buffer_id: rocprofiler_buffer_id_t,
-) -> rocprofiler_status_t);
+dispatch_fn!(rocprofiler_flush_buffer(buffer_id: rocprofiler_buffer_id_t) -> rocprofiler_status_t);
 
-dispatch_fn!(rocprofiler_query_record_counter_id(
-    id: u64,
-    counter_id: *mut rocprofiler_counter_id_t,
-) -> rocprofiler_status_t);
+dispatch_fn!(
+    rocprofiler_query_record_counter_id(
+        id: u64,
+        counter_id: *mut rocprofiler_counter_id_t,
+    ) -> rocprofiler_status_t
+);
 
-dispatch_fn!(rocprofiler_query_buffer_tracing_kind_operation_name(
-    kind: rocprofiler_buffer_tracing_kind_t,
-    operation: rocprofiler_tracing_operation_t,
-    name: *mut *const c_char,
-    name_len: *mut usize,
-) -> rocprofiler_status_t);
+dispatch_fn!(
+    rocprofiler_query_buffer_tracing_kind_operation_name(
+        kind: rocprofiler_buffer_tracing_kind_t,
+        operation: rocprofiler_tracing_operation_t,
+        name: *mut *const c_char,
+        name_len: *mut usize,
+    ) -> rocprofiler_status_t
+);

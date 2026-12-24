@@ -261,22 +261,79 @@ mod runtime {
     }
 
     dispatch_fn!(nvmlDeviceGetCount_v2(deviceCount: *mut u32) -> nvmlReturn_t);
-    dispatch_fn!(nvmlDeviceGetHandleByIndex_v2(index: u32, device: *mut nvmlDevice_t) -> nvmlReturn_t);
-    dispatch_fn!(nvmlDeviceGetClockInfo(device: nvmlDevice_t, type_: nvmlClockType_t, clock: *mut u32) -> nvmlReturn_t);
-    dispatch_fn!(nvmlDeviceGetName(device: nvmlDevice_t, name: *mut c_char, length: u32) -> nvmlReturn_t);
-    dispatch_fn!(nvmlDeviceGetMemoryInfo(device: nvmlDevice_t, memory: *mut nvmlMemory_t) -> nvmlReturn_t);
-    dispatch_fn!(nvmlDeviceGetUUID(device: nvmlDevice_t, uuid: *mut c_char, length: u32) -> nvmlReturn_t);
-    dispatch_fn!(nvmlDeviceGetPciInfo_v3(device: nvmlDevice_t, pci: *mut nvmlPciInfo_t) -> nvmlReturn_t);
-    dispatch_fn!(nvmlDeviceGetArchitecture(device: nvmlDevice_t, arch: *mut nvmlDeviceArchitecture_t) -> nvmlReturn_t);
-    dispatch_fn!(nvmlDeviceGetCudaComputeCapability(device: nvmlDevice_t, major: *mut c_int, minor: *mut c_int) -> nvmlReturn_t);
-    dispatch_fn!(nvmlDeviceGetBoardPartNumber(device: nvmlDevice_t, part_number: *mut c_char, length: u32) -> nvmlReturn_t);
+    dispatch_fn!(
+        nvmlDeviceGetHandleByIndex_v2(index: u32, device: *mut nvmlDevice_t) -> nvmlReturn_t
+    );
+    dispatch_fn!(
+        nvmlDeviceGetClockInfo(
+            device: nvmlDevice_t,
+            type_: nvmlClockType_t,
+            clock: *mut u32,
+        ) -> nvmlReturn_t
+    );
+    dispatch_fn!(
+        nvmlDeviceGetName(device: nvmlDevice_t, name: *mut c_char, length: u32) -> nvmlReturn_t
+    );
+    dispatch_fn!(
+        nvmlDeviceGetMemoryInfo(device: nvmlDevice_t, memory: *mut nvmlMemory_t) -> nvmlReturn_t
+    );
+    dispatch_fn!(
+        nvmlDeviceGetUUID(device: nvmlDevice_t, uuid: *mut c_char, length: u32) -> nvmlReturn_t
+    );
+    dispatch_fn!(
+        nvmlDeviceGetPciInfo_v3(device: nvmlDevice_t, pci: *mut nvmlPciInfo_t) -> nvmlReturn_t
+    );
+    dispatch_fn!(
+        nvmlDeviceGetArchitecture(
+            device: nvmlDevice_t,
+            arch: *mut nvmlDeviceArchitecture_t,
+        ) -> nvmlReturn_t
+    );
+    dispatch_fn!(
+        nvmlDeviceGetCudaComputeCapability(
+            device: nvmlDevice_t,
+            major: *mut c_int,
+            minor: *mut c_int,
+        ) -> nvmlReturn_t
+    );
+    dispatch_fn!(
+        nvmlDeviceGetBoardPartNumber(
+            device: nvmlDevice_t,
+            part_number: *mut c_char,
+            length: u32,
+        ) -> nvmlReturn_t
+    );
     dispatch_fn!(nvmlSystemGetDriverVersion(version: *mut c_char, length: u32) -> nvmlReturn_t);
-    dispatch_fn!(nvmlDeviceGetVbiosVersion(device: nvmlDevice_t, version: *mut c_char, length: u32) -> nvmlReturn_t);
-    dispatch_fn!(nvmlDeviceGetPowerManagementDefaultLimit(device: nvmlDevice_t, default_limit: *mut u32) -> nvmlReturn_t);
-    dispatch_fn!(nvmlDeviceGetNumGpuCores(device: nvmlDevice_t, num_cores: *mut u32) -> nvmlReturn_t);
-    dispatch_fn!(nvmlDeviceGetTemperature(device: nvmlDevice_t, sensor_type: nvmlTemperatureSensors_t, temp: *mut u32) -> nvmlReturn_t);
+    dispatch_fn!(
+        nvmlDeviceGetVbiosVersion(
+            device: nvmlDevice_t,
+            version: *mut c_char,
+            length: u32,
+        ) -> nvmlReturn_t
+    );
+    dispatch_fn!(
+        nvmlDeviceGetPowerManagementDefaultLimit(
+            device: nvmlDevice_t,
+            default_limit: *mut u32,
+        ) -> nvmlReturn_t
+    );
+    dispatch_fn!(
+        nvmlDeviceGetNumGpuCores(device: nvmlDevice_t, num_cores: *mut u32) -> nvmlReturn_t
+    );
+    dispatch_fn!(
+        nvmlDeviceGetTemperature(
+            device: nvmlDevice_t,
+            sensor_type: nvmlTemperatureSensors_t,
+            temp: *mut u32,
+        ) -> nvmlReturn_t
+    );
     dispatch_fn!(nvmlDeviceGetPowerUsage(device: nvmlDevice_t, power: *mut u32) -> nvmlReturn_t);
-    dispatch_fn!(nvmlDeviceGetUtilizationRates(device: nvmlDevice_t, utilization: *mut nvmlUtilization_t) -> nvmlReturn_t);
+    dispatch_fn!(
+        nvmlDeviceGetUtilizationRates(
+            device: nvmlDevice_t,
+            utilization: *mut nvmlUtilization_t,
+        ) -> nvmlReturn_t
+    );
 }
 
 #[cfg(not(feature = "stubs"))]

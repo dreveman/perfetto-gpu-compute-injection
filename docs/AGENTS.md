@@ -48,7 +48,7 @@ clang-format --dry-run --Werror -style=Google \
   perfetto-gpu-probes/stubs.cpp
 
 # Lint with Clippy (CI enforces -D warnings)
-cargo clippy --workspace --features stubs -- -D warnings
+cargo clippy --workspace --all-targets --features stubs -- -D warnings
 ```
 
 ## Architecture

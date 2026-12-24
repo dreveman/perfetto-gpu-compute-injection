@@ -14,8 +14,9 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build:
-    name: Build and Test
+  check:
+    # Needs neither a GPU nor the CUDA or ROCm toolkits.
+    name: Format, Lint and Test (no GPU)
     runs-on: ubuntu-22.04
     steps:
     - uses: actions/checkout@v4
@@ -24,6 +25,38 @@ jobs:
       uses: dtolnay/rust-toolchain@stable
       with:
         components: clippy, rustfmt
+
+    - name: Verify formatting
+      run: cargo fmt --all -- --check
+
+    - name: Verify C/C++ formatting
+      run: |
+          clang-format --dry-run --Werror -style=Google \
+            perfetto-cuda-injection/stubs.cpp perfetto-cuda-injection/wrapper.h \
+            perfetto-hip-injection/stubs.cpp perfetto-hip-injection/wrapper.h \
+            perfetto-gpu-probes/stubs.cpp
+
+    - name: Lint with Clippy
+      run: cargo clippy --locked --workspace --all-targets --features stubs -- -D warnings
+
+    - name: Build (with stubs)
+      run: cargo build --locked --workspace --features stubs
+
+    - name: Run tests (with stubs)
+      run: cargo test --locked --workspace --features stubs
+
+    # These load the vendor libraries at runtime, so they build without them.
+    - name: Build GPU probes and AMD backend
+      run: cargo build --locked -p perfetto-gpu-probes -p perfetto-hip-injection
+
+  build:
+    name: Build and Test
+    runs-on: ubuntu-22.04
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
 
     - name: Install CUDA Toolkit
       run: |
@@ -51,24 +84,8 @@ jobs:
           nvcc --version
           ls -l $CUDA_HOME
 
-    - name: Verify formatting
-      run: cargo fmt --all -- --check
-
-    - name: Verify C/C++ formatting
-      run: |
-          clang-format --dry-run --Werror -style=Google \
-            perfetto-cuda-injection/stubs.cpp perfetto-cuda-injection/wrapper.h \
-            perfetto-hip-injection/stubs.cpp perfetto-hip-injection/wrapper.h \
-            perfetto-gpu-probes/stubs.cpp
-
-    - name: Lint with Clippy
-      run: cargo clippy --workspace --features stubs -- -D warnings
-
     - name: Run tests
       run: cargo test --workspace --verbose -p perfetto-gpu-compute-injection -p perfetto-cuda-injection -p perfetto-gpu-probes
-
-    - name: Run tests (with stubs)
-      run: cargo test --workspace --verbose --features stubs
 
     - name: Build CUDA backend (release)
       run: cargo build --release --verbose -p perfetto-cuda-injection
@@ -81,7 +98,7 @@ jobs:
 
   nightly-release:
     name: Nightly Release
-    needs: build
+    needs: [check, build]
     runs-on: ubuntu-22.04
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     permissions:

@@ -14,12 +14,14 @@
 
 //! NVML GPU enumeration and polling.
 
+use crate::cupti_pmsampling::PmSampler;
 use crate::nvml;
 use crate::perfetto_dlog;
 use crate::perfetto_elog;
-use crate::poller::{GpuMetadata, InstanceStop, PollableGpu};
+use crate::poller::{GpuMetadata, InstanceStop, PollableGpu, StartUtilizationSampler};
 use perfetto_sdk::data_source::DataSource;
 use std::ffi::CStr;
+use std::sync::atomic::Ordering;
 
 /// Information about a single NVML GPU.
 pub struct GpuInfo {
@@ -28,14 +30,10 @@ pub struct GpuInfo {
     pub name: String,
 }
 
-impl PollableGpu for GpuInfo {
-    fn index(&self) -> u32 {
-        self.index
-    }
-    fn metadata(&self) -> GpuMetadata {
-        // UUID
+impl GpuInfo {
+    fn uuid(&self) -> String {
         let mut uuid_buf = [0u8; 96];
-        let uuid = unsafe {
+        unsafe {
             let ret = nvml::nvmlDeviceGetUUID(
                 self.handle,
                 uuid_buf.as_mut_ptr() as *mut std::os::raw::c_char,
@@ -48,8 +46,15 @@ impl PollableGpu for GpuInfo {
             } else {
                 String::new()
             }
-        };
+        }
+    }
+}
 
+impl PollableGpu for GpuInfo {
+    fn index(&self) -> u32 {
+        self.index
+    }
+    fn metadata(&self) -> GpuMetadata {
         // PCI BDF
         let mut pci_info: nvml::nvmlPciInfo_t = unsafe { std::mem::zeroed() };
         let pci_bdf = unsafe {
@@ -187,7 +192,7 @@ impl PollableGpu for GpuInfo {
         GpuMetadata {
             name: self.name.clone(),
             vendor: "NVIDIA".to_string(),
-            uuid,
+            uuid: self.uuid(),
             pci_bdf,
             model,
             architecture,
@@ -249,6 +254,19 @@ impl PollableGpu for GpuInfo {
             return None;
         }
         Some(util.memory)
+    }
+    fn utilization_sampler(&self, interval_us: u64) -> Option<StartUtilizationSampler> {
+        if !crate::PM_SAMPLING.load(Ordering::Relaxed) {
+            return None;
+        }
+        let (index, uuid) = (self.index, self.uuid());
+        Some(Box::new(move || {
+            let Some(sampler) = PmSampler::start(&uuid, interval_us) else {
+                perfetto_elog!("PM sampling is not available for GPU {index}, using NVML");
+                return None;
+            };
+            Some(Box::new(sampler))
+        }))
     }
 }
 

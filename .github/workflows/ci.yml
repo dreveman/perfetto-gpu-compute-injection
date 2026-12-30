@@ -34,7 +34,7 @@ jobs:
           clang-format --dry-run --Werror -style=Google \
             perfetto-cuda-injection/stubs.cpp perfetto-cuda-injection/wrapper.h \
             perfetto-hip-injection/stubs.cpp perfetto-hip-injection/wrapper.h \
-            perfetto-gpu-probes/stubs.cpp
+            perfetto-gpu-probes/stubs.cpp perfetto-gpu-probes/wrapper.h
 
     - name: Lint with Clippy
       run: cargo clippy --locked --workspace --all-targets --features stubs -- -D warnings

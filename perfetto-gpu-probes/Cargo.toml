@@ -21,6 +21,7 @@ crate-type = ["rlib"]
 [features]
 default = []
 stubs = ["dep:cc"]
+bindgen = ["dep:bindgen"]
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
@@ -33,4 +34,5 @@ perfetto-sdk-protos-gpu.workspace = true
 tempfile = "3"
 
 [build-dependencies]
+bindgen = { version = "0.72", optional = true }
 cc = { version = "1", optional = true }

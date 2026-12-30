@@ -56,7 +56,10 @@ use perfetto_sdk_protos_gpu::protos::{
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+/// How often the samples of a [`UtilizationSampler`] are written to the trace.
+const SAMPLER_DRAIN_INTERVAL: Duration = Duration::from_millis(100);
 
 /// Static GPU metadata for the GpuInfo TracePacket.
 pub(crate) struct GpuMetadata {
@@ -87,7 +90,33 @@ pub(crate) trait PollableGpu {
     fn read_mem_utilization(&self) -> Option<u32> {
         None
     }
+    /// Returns how to start a sampler that replaces `read_gpu_utilization`, if
+    /// one is enabled.
+    fn utilization_sampler(&self, _interval_us: u64) -> Option<StartUtilizationSampler> {
+        None
+    }
 }
+
+/// GPU utilization during one sampling interval.
+#[derive(Clone, Copy)]
+pub(crate) struct UtilizationSample {
+    /// Start of the interval in trace clock nanoseconds. It ends where the
+    /// next one starts.
+    pub start: u64,
+    pub percent: f64,
+}
+
+/// Measures GPU utilization at a fixed interval, independently of the polling loop.
+pub(crate) trait UtilizationSampler: Send {
+    /// Stops sampling. The last samples can still be drained.
+    fn stop(&mut self) -> bool;
+    /// Returns the samples since the last call, or `None` if sampling failed.
+    fn drain(&mut self) -> Option<Vec<UtilizationSample>>;
+}
+
+/// Starts a [`UtilizationSampler`], or returns `None` if it isn't available.
+pub(crate) type StartUtilizationSampler =
+    Box<dyn FnOnce() -> Option<Box<dyn UtilizationSampler>> + Send>;
 
 /// Per-instance stop handle used to signal a poll loop to exit.
 pub(crate) struct InstanceStop {
@@ -378,6 +407,41 @@ fn handle_counter_change(
     *last_emitted = Some(new_value);
 }
 
+/// A sampler that replaced polling at the trace time `since`.
+struct ActiveSampler {
+    sampler: Box<dyn UtilizationSampler>,
+    since: u64,
+}
+
+/// Returns the utilization updates that `samples` add, as (timestamp, cap)
+/// pairs like the polling loop emits them. A changed value ends the previous
+/// one where the sample starts.
+fn utilization_updates(
+    samples: &[UtilizationSample],
+    last_emitted: &mut Option<CounterValue>,
+    gpu_index: u32,
+    backend_name: &str,
+) -> Vec<(u64, Vec<CounterSample>)> {
+    let mut updates = Vec::new();
+    for sample in samples {
+        let mut caps = Vec::new();
+        handle_counter_change(
+            CounterKind::Utilization,
+            Some(sample.percent.round()),
+            last_emitted,
+            gpu_index,
+            backend_name,
+            "utilization",
+            "%",
+            &mut caps,
+        );
+        if !caps.is_empty() {
+            updates.push((sample.start, caps));
+        }
+    }
+    updates
+}
+
 /// Emits GpuCounterEvent packets for changed counter values.
 ///
 /// Counter events reference the interned descriptor via `counter_descriptor_iid`.
@@ -526,6 +590,23 @@ pub(crate) fn run_poll_loop<G: PollableGpu>(
         return;
     }
 
+    // A sampler takes a while to start. Until it's ready, and if it isn't
+    // available, the polling loop reads the utilization.
+    let mut samplers: Vec<Option<ActiveSampler>> = gpus.iter().map(|_| None).collect();
+    let starters: Vec<_> = gpus
+        .iter()
+        .map(|gpu| gpu.utilization_sampler(poll_us))
+        .collect();
+    let (sampler_sender, started_samplers) = std::sync::mpsc::channel();
+    let sampler_starter = std::thread::spawn(move || {
+        for (i, start) in starters.into_iter().enumerate() {
+            if let Some(sampler) = start.and_then(|start| start()) {
+                let _ = sampler_sender.send((i, sampler));
+            }
+        }
+    });
+    let mut last_drain = Instant::now();
+
     let mut last_freq: Vec<Option<u32>> = vec![None; gpus.len()];
     let mut last_mem: Vec<Option<u64>> = vec![None; gpus.len()];
     // Per-GPU quantized "last emitted" state for the four counter kinds.
@@ -585,7 +666,59 @@ pub(crate) fn run_poll_loop<G: PollableGpu>(
         );
     });
 
-    while !stop.is_stopped() {
+    loop {
+        let stopped = stop.is_stopped();
+        for (i, sampler) in started_samplers.try_iter() {
+            samplers[i] = Some(ActiveSampler {
+                sampler,
+                since: trace_time_ns(),
+            });
+        }
+        if stopped || last_drain.elapsed() >= SAMPLER_DRAIN_INTERVAL {
+            last_drain = Instant::now();
+            for (i, gpu) in gpus.iter().enumerate() {
+                let Some(ActiveSampler { sampler, since }) = &mut samplers[i] else {
+                    continue;
+                };
+                let since = *since;
+                let stop_failed = stopped && !sampler.stop();
+                let samples = sampler.drain();
+                if stop_failed || samples.is_none() {
+                    perfetto_elog!(
+                        "{} GPU {}: utilization sampling failed, polling instead",
+                        backend_name,
+                        gpu.index()
+                    );
+                    samplers[i] = None;
+                }
+                let mut samples = samples.unwrap_or_default();
+                samples.retain(|sample| sample.start >= since);
+                let updates = utilization_updates(
+                    &samples,
+                    &mut last_emitted_gpu_util[i],
+                    gpu.index(),
+                    backend_name,
+                );
+                data_source.trace(|ctx: &mut TraceContext| {
+                    if ctx.instance_index() != inst_id {
+                        return;
+                    }
+                    for (timestamp, caps) in &updates {
+                        emit_gpu_counter_events(
+                            ctx,
+                            caps,
+                            &mut descriptors_emitted,
+                            &gpu_indices,
+                            *timestamp,
+                        );
+                    }
+                });
+            }
+        }
+        if stopped {
+            break;
+        }
+
         // Collect changed samples before entering the trace closure.
         let mut freq_samples = Vec::new();
         for (i, gpu) in gpus.iter().enumerate() {
@@ -656,16 +789,18 @@ pub(crate) fn run_poll_loop<G: PollableGpu>(
                 "W",
                 &mut counter_caps,
             );
-            handle_counter_change(
-                CounterKind::Utilization,
-                gpu.read_gpu_utilization().map(|u| u as f64),
-                &mut last_emitted_gpu_util[i],
-                gpu.index(),
-                backend_name,
-                "utilization",
-                "%",
-                &mut counter_caps,
-            );
+            if samplers[i].is_none() {
+                handle_counter_change(
+                    CounterKind::Utilization,
+                    gpu.read_gpu_utilization().map(|u| u as f64),
+                    &mut last_emitted_gpu_util[i],
+                    gpu.index(),
+                    backend_name,
+                    "utilization",
+                    "%",
+                    &mut counter_caps,
+                );
+            }
             handle_counter_change(
                 CounterKind::MemUtilization,
                 gpu.read_mem_utilization().map(|u| u as f64),
@@ -707,6 +842,11 @@ pub(crate) fn run_poll_loop<G: PollableGpu>(
 
         stop.wait(Duration::from_micros(poll_us));
     }
+
+    // Release the GPUs before the data source stops.
+    drop(started_samplers);
+    let _ = sampler_starter.join();
+    drop(samplers);
 
     // Emit one final sample with all last-known values so counter tracks
     // extend to the end of the trace session (counters are backwards-looking).
@@ -818,6 +958,26 @@ mod tests {
             .into_iter()
             .map(|e| e.map(|(_, name)| name))
             .collect()
+    }
+
+    #[test]
+    fn test_utilization_updates_end_the_previous_value() {
+        let samples = [(100, 50.2), (110, 49.8), (120, 0.4), (130, 100.0)]
+            .map(|(start, percent)| UtilizationSample { start, percent });
+        let mut last = Some(CounterValue::Int(0));
+        let updates: Vec<_> = utilization_updates(&samples, &mut last, 0, "test")
+            .iter()
+            .map(|(timestamp, caps)| (*timestamp, caps.len(), caps[0].value))
+            .collect();
+        assert!(
+            updates
+                == [
+                    (100, 1, CounterValue::Int(0)),
+                    (120, 1, CounterValue::Int(50)),
+                    (130, 1, CounterValue::Int(0)),
+                ]
+        );
+        assert!(last == Some(CounterValue::Int(100)));
     }
 
     #[test]

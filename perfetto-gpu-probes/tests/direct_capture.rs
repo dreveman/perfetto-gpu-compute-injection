@@ -54,6 +54,21 @@ fn records_only_selected_gpus() {
 }
 
 #[test]
+fn pm_sampling_adds_updates() {
+    let dir = tempfile::tempdir().unwrap();
+    let size = |name: &str, args: &[&str]| {
+        let path = dir.path().join(name);
+        let output = record(&path, args);
+        assert!(output.status.success(), "{output:?}");
+        std::fs::metadata(&path).unwrap().len()
+    };
+    // The stub utilization is constant in NVML and changes in every PM sample.
+    let nvml = size("nvml.pftrace", &["--gpu", "0"]);
+    let pm_sampling = size("pm.pftrace", &["--gpu", "0", "--pm-sampling"]);
+    assert!(pm_sampling > nvml + 1000, "{nvml} -> {pm_sampling} bytes");
+}
+
+#[test]
 fn rejects_unknown_gpu() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("gpu.pftrace");

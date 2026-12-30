@@ -45,7 +45,7 @@ cargo fmt --all -- --check
 clang-format --dry-run --Werror -style=Google \
   perfetto-cuda-injection/stubs.cpp perfetto-cuda-injection/wrapper.h \
   perfetto-hip-injection/stubs.cpp perfetto-hip-injection/wrapper.h \
-  perfetto-gpu-probes/stubs.cpp
+  perfetto-gpu-probes/stubs.cpp perfetto-gpu-probes/wrapper.h
 
 # Lint with Clippy (CI enforces -D warnings)
 cargo clippy --workspace --all-targets --features stubs -- -D warnings
@@ -85,7 +85,10 @@ This is a 4-crate Cargo workspace that bridges GPU profiling APIs (NVIDIA CUPTI 
   - `src/lib.rs`: Public API (`run()`), data source registration, signal handling
   - `src/nvml.rs`: NVML FFI types, dlsym dispatch (or stubs linkage)
   - `src/poller.rs`: GPU enumeration, polling loop, counter packet emission
-  - `stubs.cpp`: NVML stub implementations for the `stubs` feature
+  - `src/cupti_pmsampling.rs`: GPU utilization with CUPTI PM sampling (`--pm-sampling`)
+  - `src/cupti_pmsampling_sys/`: Low-level FFI bindings for CUPTI PM sampling, same pattern as `cupti_profiler_sys`
+  - `stubs.cpp`: NVML, CUDA driver and CUPTI stub implementations for the `stubs` feature
+  - `wrapper.h`: C header for bindgen input
   - `build.rs`: Stubs compilation
 
 ### Key Design: GpuBackend Trait

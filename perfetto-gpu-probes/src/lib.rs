@@ -21,6 +21,8 @@
 
 pub mod amd_poller;
 pub mod amd_sysfs;
+mod cupti_pmsampling;
+mod cupti_pmsampling_sys;
 mod file_output;
 pub mod nvml;
 pub mod nvml_poller;
@@ -38,9 +40,13 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 pub static VERBOSE: AtomicBool = AtomicBool::new(false);
+
+/// Whether to use PM sampling for the counters that support it.
+pub(crate) static PM_SAMPLING: AtomicBool = AtomicBool::new(false);
 
 /// Formats the `[SSS.mmm] file:line` prefix matching upstream Perfetto's
 /// `LogMessage()` output format. Wall time modulo 1000 seconds.
@@ -114,6 +120,10 @@ struct Args {
     #[arg(long, value_name = "INDEX", value_delimiter = ',')]
     gpu: Vec<u32>,
 
+    /// Update GPU utilization at the poll interval on NVIDIA GPUs, using CUPTI PM sampling if available.
+    #[arg(long)]
+    pm_sampling: bool,
+
     /// Enable verbose logging.
     #[arg(long)]
     verbose: bool,
@@ -136,7 +146,7 @@ pub(crate) fn is_gpu_selected(index: u32) -> bool {
 static NVML_DATA_SOURCE: OnceLock<DataSource> = OnceLock::new();
 static NVML_INSTANCE_CONFIGS: LazyLock<Mutex<HashMap<u32, u64>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
-static NVML_INSTANCES: LazyLock<Mutex<HashMap<u32, Arc<InstanceStop>>>> =
+static NVML_INSTANCES: LazyLock<Mutex<HashMap<u32, Instance>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 // ---------------------------------------------------------------------------
@@ -146,7 +156,7 @@ static NVML_INSTANCES: LazyLock<Mutex<HashMap<u32, Arc<InstanceStop>>>> =
 static AMD_DATA_SOURCE: OnceLock<DataSource> = OnceLock::new();
 static AMD_INSTANCE_CONFIGS: LazyLock<Mutex<HashMap<u32, u64>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
-static AMD_INSTANCES: LazyLock<Mutex<HashMap<u32, Arc<InstanceStop>>>> =
+static AMD_INSTANCES: LazyLock<Mutex<HashMap<u32, Instance>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 // ---------------------------------------------------------------------------
@@ -177,6 +187,12 @@ fn parse_counter_period_ns(config: &[u8]) -> Option<u64> {
     None
 }
 
+/// A running data source instance.
+struct Instance {
+    stop: Arc<InstanceStop>,
+    thread: JoinHandle<()>,
+}
+
 /// Function pointer for backend-specific poll operation.
 type PollFn = fn(&'static DataSource<'static>, u32, &InstanceStop, u64);
 
@@ -185,7 +201,7 @@ type PollFn = fn(&'static DataSource<'static>, u32, &InstanceStop, u64);
 fn register_polled_data_source(
     ds_cell: &'static OnceLock<DataSource>,
     instance_configs: &'static LazyLock<Mutex<HashMap<u32, u64>>>,
-    instances: &'static LazyLock<Mutex<HashMap<u32, Arc<InstanceStop>>>>,
+    instances: &'static LazyLock<Mutex<HashMap<u32, Instance>>>,
     poll_fn: PollFn,
     default_poll_us: u64,
     ds_name: &str,
@@ -215,23 +231,29 @@ fn register_polled_data_source(
                     .remove(&inst_id)
                     .unwrap_or(default_poll_us);
                 let stop = Arc::new(InstanceStop::new());
+                let ds = ds_cell.get().expect("data source not registered");
+                let thread = std::thread::spawn({
+                    let stop = Arc::clone(&stop);
+                    move || poll_fn(ds, inst_id, &stop, poll_us)
+                });
                 instances
                     .lock()
                     .expect("mutex poisoned")
-                    .insert(inst_id, Arc::clone(&stop));
-                let ds = ds_cell.get().expect("data source not registered");
-                std::thread::spawn(move || {
-                    poll_fn(ds, inst_id, &stop, poll_us);
-                });
+                    .insert(inst_id, Instance { stop, thread });
             })
             .on_stop(move |inst_id, args| {
                 perfetto_log!("Producer stop (id={})", inst_id);
-                if let Some(stop) = instances.lock().expect("mutex poisoned").remove(&inst_id) {
-                    stop.signal();
+                let instance = instances.lock().expect("mutex poisoned").remove(&inst_id);
+                if let Some(instance) = &instance {
+                    instance.stop.signal();
                 }
                 let stop_guard = args.postpone();
                 let ds = ds_cell.get().expect("data source not registered");
                 std::thread::spawn(move || {
+                    // Wait for the last samples.
+                    if let Some(instance) = instance {
+                        let _ = instance.thread.join();
+                    }
                     let mut stop_guard = Some(stop_guard);
                     ds.trace(|ctx| {
                         if ctx.instance_index() != inst_id {
@@ -422,6 +444,7 @@ pub fn run(args: &[String]) -> i32 {
         }
     };
     VERBOSE.store(parsed.verbose, Ordering::Relaxed);
+    PM_SAMPLING.store(parsed.pm_sampling, Ordering::Relaxed);
 
     match run_probes(parsed) {
         Ok(()) => 0,

@@ -406,6 +406,7 @@ dependencies = [
 name = "perfetto-gpu-probes"
 version = "0.7.0"
 dependencies = [
+ "bindgen",
  "cc",
  "clap",
  "libc",

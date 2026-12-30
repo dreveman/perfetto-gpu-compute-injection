@@ -131,6 +131,13 @@ By default all GPUs are recorded. Use `--gpu` to select GPUs by their
 `nvidia-smi` index, for example `--gpu 0` or `--gpu 0,2`. GPU IDs in the trace
 stay the same.
 
+The NVIDIA driver refreshes its counters only every 100 to 200 ms. Add
+`--pm-sampling` to get GPU utilization at the poll interval instead, measured by
+the GPU with CUPTI PM sampling. The other counters don't change. It needs CUPTI
+12.6 or later in the library search path, a GA10x or later GPU, and access to
+the GPU's performance counters (root, or a driver loaded with
+`NVreg_RestrictProfilingToAdminUsers=0`). Without these, NVML is used.
+
 Direct captures retain a boot-derived machine ID. Without `--output`, the
 producer connects to `traced` as before.
 
